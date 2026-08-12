@@ -1,0 +1,1 @@
+Migración inicial de Alembic para ObraClara. Use `flask db upgrade`.

@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% block title %}Catálogo de obras · ObraClara{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div class="container">
+    <span class="eyebrow">INFOBRAS</span>
+    <h1>Explorar obras públicas</h1>
+    <p>Consulta los registros reales disponibles por departamento, estado, nombre, CUI o código INFOBRAS.</p>
+  </div>
+</header>
+<div class="container my-4">
+  <form method="get" class="filter-panel" aria-label="Filtros del catálogo">
+    <div class="row g-3">
+      <div class="col-lg-4">
+        <label for="q" class="form-label">Buscar</label>
+        <input id="q" name="q" value="{{ filtros.get('q','') }}" class="form-control" placeholder="Nombre, CUI, código o ubicación">
+      </div>
+      <div class="col-md">
+        <label for="estado" class="form-label">Estado</label>
+        <select id="estado" name="estado" class="form-select">
+          <option value="">Todos</option>
+          {% for x in estados %}<option value="{{ x }}" {% if filtros.get('estado')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md">
+        <label for="departamento" class="form-label">Departamento</label>
+        <select id="departamento" name="departamento" class="form-select">
+          <option value="">Todos</option>
+          {% for x in departamentos %}<option value="{{ x }}" {% if filtros.get('departamento')==x %}selected{% endif %}>{{ x }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-md">
+        <label for="orden" class="form-label">Ordenar</label>
+        <select id="orden" name="orden" class="form-select">
+          {% for key,label in [('retraso','Más días paralizada'),('presupuesto','Mayor presupuesto'),('avance','Mayor avance'),('nombre','Nombre A–Z')] %}
+          <option value="{{ key }}" {% if filtros.get('orden','retraso')==key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="mt-3">
+      <button class="btn btn-primary">Aplicar filtros</button>
+      <a href="{{ url_for('obras.catalogo') }}" class="btn btn-link">Limpiar filtros</a>
+    </div>
+  </form>
+
+  <div class="d-flex justify-content-between align-items-center my-4">
+    <p class="mb-0" role="status"><strong>{{ '{:,}'.format(pagination.total) }}</strong> resultados</p>
+    <small class="text-secondary">Página {{ pagination.page }} de {{ pagination.pages or 1 }}</small>
+  </div>
+
+  {% if obras %}
+  <div class="row g-4">
+    {% for obra in obras %}
+    <div class="col-lg-4 col-md-6">
+      <article class="card obra-card h-100">
+        <div class="card-body d-flex flex-column">
+          <div><span class="badge alert-{{ obra.nivel_alerta|lower }}">Alerta {{ obra.nivel_alerta }}</span> <span class="badge text-bg-light">{{ obra.estado }}</span></div>
+          <h2 class="h5 mt-3">{{ obra.nombre }}</h2>
+          <p class="small text-secondary">CUI {{ obra.cui|mostrar }} · INFOBRAS {{ obra.codigo_infobras }}</p>
+          <p><i class="bi bi-geo-alt"></i> {{ obra.departamento }}, {{ obra.provincia|mostrar }}, {{ obra.distrito|mostrar }}</p>
+          <dl class="row small">
+            <dt class="col-6">Presupuesto</dt><dd class="col-6 text-end">{{ obra.presupuesto_actualizado|moneda }}</dd>
+            <dt class="col-6">Avance</dt><dd class="col-6 text-end">{{ obra.avance_ejecutado|mostrar }}{% if obra.avance_ejecutado is not none %}%{% endif %}</dd>
+            <dt class="col-6">Días paralizada</dt><dd class="col-6 text-end">{{ obra.dias_retraso|mostrar }}</dd>
+          </dl>
+          <p class="source mt-auto"><i class="bi bi-database"></i> INFOBRAS · consulta {{ obra.ultima_actualizacion|fecha }}</p>
+          <a href="{{ url_for('obras.detalle', obra_id=obra.id) }}" class="btn btn-outline-primary stretched-link">Ver detalle</a>
+        </div>
+      </article>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if pagination.pages > 1 %}
+  <nav class="my-5" aria-label="Páginas del catálogo">
+    <ul class="pagination justify-content-center flex-wrap">
+      <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('obras.catalogo', page=pagination.prev_num, q=filtros.get('q',''), estado=filtros.get('estado',''), departamento=filtros.get('departamento',''), orden=filtros.get('orden','retraso')) }}">Anterior</a>
+      </li>
+      {% for page in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+        {% if page %}
+        <li class="page-item {% if page == pagination.page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for('obras.catalogo', page=page, q=filtros.get('q',''), estado=filtros.get('estado',''), departamento=filtros.get('departamento',''), orden=filtros.get('orden','retraso')) }}">{{ page }}</a>
+        </li>
+        {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+      {% endfor %}
+      <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+        <a class="page-link" href="{{ url_for('obras.catalogo', page=pagination.next_num, q=filtros.get('q',''), estado=filtros.get('estado',''), departamento=filtros.get('departamento',''), orden=filtros.get('orden','retraso')) }}">Siguiente</a>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="empty-state" role="alert"><i class="bi bi-search"></i><h2 class="h4">No encontramos obras</h2><p>Prueba con menos filtros.</p></div>
+  {% endif %}
+</div>
+{% endblock %}
