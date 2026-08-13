@@ -21,9 +21,12 @@ def create_app(config_object=Config):
     from app.main import bp as main_bp
     from app.obras import bp as obras_bp
     from app.analysis import bp as analysis_bp
+    from bot.webhook import bp as telegram_bp, configure_telegram_webhook
     app.register_blueprint(main_bp)
     app.register_blueprint(obras_bp)
     app.register_blueprint(analysis_bp)
+    app.register_blueprint(telegram_bp)
+    configure_telegram_webhook(app)
 
     from app.utils import formato_fecha, formato_moneda, mostrar
     app.jinja_env.filters.update(moneda=formato_moneda, fecha=formato_fecha, mostrar=mostrar)

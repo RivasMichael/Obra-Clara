@@ -13,3 +13,13 @@ services:
         sync: false
       - key: USE_MOCK_DATA
         value: false
+      - key: TELEGRAM_MODE
+        value: webhook
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_WEBHOOK_URL
+        sync: false
+      - key: GEMMA_API_KEY
+        sync: false

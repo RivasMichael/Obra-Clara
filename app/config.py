@@ -8,6 +8,10 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "clave-solo-desarrollo-cambiar")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     GEMMA_API_KEY = os.getenv("GEMMA_API_KEY")
+    TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
+    TELEGRAM_MODE = os.getenv("TELEGRAM_MODE", "webhook").lower()
+    TELEGRAM_WEBHOOK_SECRET = os.getenv("TELEGRAM_WEBHOOK_SECRET")
+    TELEGRAM_WEBHOOK_URL = os.getenv("TELEGRAM_WEBHOOK_URL")
     GEMMA_API_URL = os.getenv(
         "GEMMA_API_URL",
         "https://generativelanguage.googleapis.com/v1beta/models/gemma-4-26b-a4b-it:generateContent",
@@ -21,6 +25,9 @@ class Config:
 class TestConfig(Config):
     TESTING = True
     GEMMA_API_KEY = None
+    TELEGRAM_BOT_TOKEN = None
+    TELEGRAM_MODE = "webhook"
+    TELEGRAM_WEBHOOK_SECRET = "test-webhook-secret"
     WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     USE_MOCK_DATA = True

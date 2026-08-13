@@ -24,7 +24,7 @@ ALIASES = {
 
 
 def normalizar_departamento(value):
-    normalized = re.sub(r"s+", " ", unidecode(str(value or "")).upper()).strip()
+    normalized = re.sub(r"\s+", " ", unidecode(str(value or "")).upper()).strip()
     normalized = ALIASES.get(normalized, normalized)
     for departamento in DEPARTAMENTOS:
         if departamento == normalized or departamento in normalized:

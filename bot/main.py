@@ -6,16 +6,12 @@ import requests
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
-from app import create_app
 from app.analysis.gemma_service import preguntar_sobre_obra
 from app.models import Obra
 from bot.services import departamento_desde_ubicacion, normalizar_departamento, obras_por_departamento
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
-flask_app = create_app()
-
-
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
     keyboard = [[KeyboardButton("Compartir ubicación", request_location=True)]]
@@ -28,6 +24,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def enviar_obras(update, context, departamento):
+    flask_app = context.application.bot_data["flask_app"]
     with flask_app.app_context():
         obras = obras_por_departamento(departamento)
         context.user_data["obra_ids"] = [obra.id for obra in obras]
@@ -84,6 +81,7 @@ async def select(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if obra_id not in context.user_data.get("obra_ids", []):
         return
     context.user_data["obra_id"] = obra_id
+    flask_app = context.application.bot_data["flask_app"]
     with flask_app.app_context():
         from app.extensions import db
         obra = db.session.get(Obra, obra_id)
@@ -95,7 +93,7 @@ Escribe una pregunta. Gemma responderá solo con los datos registrados (máximo 
         )
 
 
-def _responder_en_contexto(obra_id, pregunta):
+def _responder_en_contexto(flask_app, obra_id, pregunta):
     with flask_app.app_context():
         from app.extensions import db
         obra = db.session.get(Obra, obra_id)
@@ -114,7 +112,8 @@ async def question(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("La pregunta no puede superar 500 caracteres.")
         return
     try:
-        respuesta = await asyncio.to_thread(_responder_en_contexto, obra_id, pregunta)
+        flask_app = context.application.bot_data["flask_app"]
+        respuesta = await asyncio.to_thread(_responder_en_contexto, flask_app, obra_id, pregunta)
         await update.message.reply_text(
             f"""{respuesta}
 
@@ -125,16 +124,35 @@ Respuesta orientativa de Gemma limitada a INFOBRAS; verifica la fuente oficial."
         await update.message.reply_text("No pude responder en este momento.")
 
 
-def main():
-    token = os.getenv("TELEGRAM_BOT_TOKEN")
+async def log_telegram_error(update: object, context: ContextTypes.DEFAULT_TYPE):
+    logging.error("Error procesando actualización de Telegram", exc_info=context.error)
+
+
+def create_telegram_application(flask_app, token=None):
+    token = token or flask_app.config.get("TELEGRAM_BOT_TOKEN")
     if not token:
-        raise SystemExit("Falta TELEGRAM_BOT_TOKEN.")
+        raise RuntimeError("Falta TELEGRAM_BOT_TOKEN.")
     application = Application.builder().token(token).build()
+    application.bot_data["flask_app"] = flask_app
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("departamento", departamento_command))
     application.add_handler(MessageHandler(filters.LOCATION, location))
-    application.add_handler(CallbackQueryHandler(select, pattern=r"^obra:d+$"))
+    application.add_handler(CallbackQueryHandler(select, pattern=r"^obra:\d+$"))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, question))
+    application.add_error_handler(log_telegram_error)
+    return application
+
+
+def main():
+    if os.getenv("TELEGRAM_MODE", "").lower() != "polling":
+        raise SystemExit("El polling local requiere TELEGRAM_MODE=polling.")
+    from app import create_app
+
+    flask_app = create_app()
+    try:
+        application = create_telegram_application(flask_app)
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from exc
     application.run_polling(drop_pending_updates=True)
 
 
